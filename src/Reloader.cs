@@ -189,7 +189,6 @@ internal static class Reloader
 		"MapSelectionSynchronizer",
 		"TreasureRoomRelicSynchronizer",
 		"HoveredModelTracker",
-		"MerchantSynchronizer",
 		"RunLocationTargetedBuffer",
 		"ActChangeSynchronizer"
 	};
@@ -607,11 +606,15 @@ internal static class Reloader
 			net.SendMessage(new ReloadGoMessage { seq = _activeSeq });
 		}
 
-		LoadRunLobby lobby = new LoadRunLobby(net, SilentLobbyListener.Create(), save);
+		LoadRunLobby lobby = new LoadRunLobby(net, new SilentLobbyListener(), save);
 		try
 		{
 			List<ulong> playerIds = save.Players.Select(p => p.NetId).ToList();
-			LobbyCompat.AddReadyPlayers(lobby, playerIds, net);
+			bool modded = net.LocalVersion.IsModded();
+			foreach (ulong id in playerIds)
+			{
+				lobby.Players.Add(new LoadRunLobbyPlayer { id = id, isModded = modded, isReady = true });
+			}
 			NGame.Instance!.RemoteCursorContainer.Initialize(lobby.InputSynchronizer, playerIds);
 			NGame.Instance.ReactionContainer.InitializeNetworking(net);
 			RunState runState = RunState.FromSerializable(save);
