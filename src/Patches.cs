@@ -19,6 +19,7 @@ internal static class Patches
 {
 	public static void Apply(Harmony harmony)
 	{
+		PacketGate.Apply(harmony);
 		Patch(harmony, AccessTools.DeclaredMethod(typeof(CombatReplayWriter), "RecordInitialState"), postfix: nameof(RecordInitialStatePostfix));
 		Patch(harmony, AccessTools.DeclaredMethod(typeof(RunManager), "Launch"), postfix: nameof(LaunchPostfix));
 		Patch(harmony, AccessTools.DeclaredMethod(typeof(NetHostGameService), "Disconnect"), prefix: nameof(DisconnectPrefix));

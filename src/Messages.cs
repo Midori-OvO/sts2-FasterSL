@@ -15,7 +15,7 @@ public struct ReloadPrepareMessage : INetMessage
 {
 	public uint seq;
 
-	public SerializableRun run;
+	public SerializableRun? run;
 
 	public RewindPlan? plan;
 
@@ -30,7 +30,7 @@ public struct ReloadPrepareMessage : INetMessage
 	public void Serialize(PacketWriter writer)
 	{
 		writer.WriteUInt(seq);
-		writer.Write(run);
+		writer.Write(run!);
 		writer.WriteBool(plan != null);
 		plan?.Serialize(writer);
 	}
@@ -38,6 +38,11 @@ public struct ReloadPrepareMessage : INetMessage
 	public void Deserialize(PacketReader reader)
 	{
 		seq = reader.ReadUInt();
+		// 游戏版本不支持时消息类型仍会被注册，这时不解析内容
+		if (!PacketGate.Active)
+		{
+			return;
+		}
 		run = reader.Read<SerializableRun>();
 		plan = reader.ReadBool() ? RewindPlan.Deserialize(reader) : null;
 	}

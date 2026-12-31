@@ -199,7 +199,7 @@ internal static class Reloader
 
 	public static void EnsureHandlers(INetGameService? net)
 	{
-		if (net == null || !net.Type.IsMultiplayer())
+		if (net == null || !net.Type.IsMultiplayer() || !PacketGate.Active)
 		{
 			return;
 		}
@@ -241,6 +241,11 @@ internal static class Reloader
 		if (run.NetService is not NetSingleplayerGameService && run.NetService is not NetHostGameService)
 		{
 			Toast(Texts.Get(TextId.HostOnly));
+			return false;
+		}
+		if (run.NetService is NetHostGameService && !PacketGate.Active)
+		{
+			Toast(Texts.Get(TextId.NoResponse));
 			return false;
 		}
 		if (_busy)
@@ -344,7 +349,7 @@ internal static class Reloader
 
 	private static void OnReady(ReloadReadyMessage message, ulong senderId)
 	{
-		if (message.seq != _activeSeq || _allReady == null)
+		if (message.seq != _activeSeq || _allReady == null || RunManager.Instance?.NetService is not NetHostGameService)
 		{
 			return;
 		}
@@ -366,8 +371,16 @@ internal static class Reloader
 		{
 			return;
 		}
+		string? problem = senderId != client.HostNetId
+			? "发送者不是房主"
+			: PrepareValidator.Check(message.run, message.plan, RunManager.Instance!.DebugOnlyGetState(), client.NetId, client.HostNetId);
+		if (problem != null)
+		{
+			Info("[客户端] 拒绝房主的重载请求：" + problem);
+			return;
+		}
 		_activeSeq = message.seq;
-		_hostId = senderId;
+		_hostId = client.HostNetId;
 		try
 		{
 			ReloadQuiescence.Begin(client);
@@ -376,7 +389,7 @@ internal static class Reloader
 			_pendingPlan = message.plan;
 			StartBuffering(client);
 			StartNetworkPump(client);
-			Info("[客户端] 房主发起重载到" + DescribeTarget(message.run));
+			Info("[客户端] 房主发起重载到" + DescribeTarget(message.run!));
 			Toast(Texts.Get(TextId.HostReloading));
 			client.SendMessage(new ReloadReadyMessage { seq = message.seq });
 			TaskHelper.RunSafely(ClientGoTimeout(client, message.seq));

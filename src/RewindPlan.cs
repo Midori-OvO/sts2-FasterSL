@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using MegaCrit.Sts2.Core.Multiplayer.Replay;
 using MegaCrit.Sts2.Core.Multiplayer.Serialization;
@@ -76,30 +77,50 @@ public sealed class RewindPlan
 		}
 	}
 
+	private const int MaxPlayers = 256;
+
+	private const int MaxTurns = 10000;
+
+	private const int MaxEvents = 100000;
+
+	private static int ReadCount(PacketReader reader, int max, int minBits)
+	{
+		int count = reader.ReadInt();
+		if (count < 0 || count > max || (long)count * minBits > (long)reader.Buffer.Length * 8 - reader.BitPosition)
+		{
+			throw new InvalidDataException($"重放计划里的数量无效：{count}");
+		}
+		return count;
+	}
+
 	public static RewindPlan Deserialize(PacketReader reader)
 	{
 		RewindPlan plan = new RewindPlan();
-		int choices = reader.ReadInt();
+		int choices = ReadCount(reader, MaxPlayers, 32);
 		for (int i = 0; i < choices; i++)
 		{
 			plan.ChoiceIds.Add(reader.ReadUInt());
 		}
-		int rewards = reader.ReadInt();
+		int rewards = ReadCount(reader, MaxPlayers, 32);
 		for (int i = 0; i < rewards; i++)
 		{
 			plan.RewardIds.Add(reader.ReadInt());
 		}
 		plan.NextActionId = reader.ReadUInt();
 		plan.NextHookId = reader.ReadUInt();
-		plan.Events = reader.ReadList<CombatReplayEvent>();
+		int events = ReadCount(reader, MaxEvents, 35);
+		for (int i = 0; i < events; i++)
+		{
+			plan.Events.Add(reader.Read<CombatReplayEvent>());
+		}
 		plan.TargetTurn = reader.ReadInt();
-		int starts = reader.ReadInt();
+		int starts = ReadCount(reader, MaxTurns, 64);
 		for (int i = 0; i < starts; i++)
 		{
 			int turn = reader.ReadInt();
 			plan.TurnStarts.Add((turn, reader.ReadInt()));
 		}
-		int ids = reader.ReadInt();
+		int ids = ReadCount(reader, MaxEvents, 64);
 		for (int i = 0; i < ids; i++)
 		{
 			uint action = reader.ReadUInt();
